@@ -1,0 +1,46 @@
+//@version=6
+indicator("PRAI Institutional Edition - Foundation", overlay=true, max_labels_count=200, max_lines_count=200)
+
+profile = input.string("Intraday", "Trading Profile", options=["Scalping", "Intraday", "Swing", "Positional", "Investment"])
+riskProfile = input.string("Balanced", "Risk Profile", options=["Conservative", "Balanced", "Aggressive"])
+advancedMode = input.bool(false, "Advanced Mode")
+showDashboard = input.bool(true, "Show Dashboard")
+showSignals = input.bool(true, "Show Signals")
+enableAlerts = input.bool(true, "Enable Alerts")
+useHTF = input.bool(true, "Use Higher Timeframe Confirmation")
+
+emaFastDefault = profile == "Scalping" ? 13 : profile == "Investment" ? 55 : 21
+emaMidDefault  = profile == "Scalping" ? 34 : profile == "Investment" ? 200 : 55
+emaSlowDefault = profile == "Positional" ? 200 : 200
+pivotDefault   = profile == "Scalping" ? 3 : profile == "Swing" ? 7 : profile == "Positional" ? 9 : profile == "Investment" ? 12 : 5
+atrDefault     = profile == "Scalping" ? 10 : profile == "Investment" ? 21 : 14
+adxDefault     = riskProfile == "Aggressive" ? 18 : riskProfile == "Conservative" ? 25 : 20
+
+emaFastLen = input.int(emaFastDefault, "EMA Fast", minval=2)
+emaMidLen  = input.int(emaMidDefault, "EMA Mid", minval=3)
+emaSlowLen = input.int(emaSlowDefault, "EMA Slow", minval=10)
+pivotLen   = input.int(pivotDefault, "Pivot Length", minval=2)
+atrLen     = input.int(atrDefault, "ATR Length", minval=2)
+adxLen     = input.int(14, "ADX Length", minval=2)
+adxThresh  = input.float(adxDefault, "ADX Threshold", minval=5)
+scoreBuy   = input.float(80, "Buy Threshold", minval=0, maxval=100)
+scoreSell  = input.float(80, "Sell Threshold", minval=0, maxval=100)
+
+emaFast = ta.ema(close, emaFastLen)
+emaMid = ta.ema(close, emaMidLen)
+emaSlow = ta.ema(close, emaSlowLen)
+atr = ta.atr(atrLen)
+
+upMove = high - high[1]
+downMove = low[1] - low
+plusDM = upMove > downMove and upMove > 0 ? upMove : 0.0
+minusDM = downMove > upMove and downMove > 0 ? downMove : 0.0
+trur = ta.rma(ta.tr, adxLen)
+plus = 100 * ta.rma(plusDM, adxLen) / trur
+minus = 100 * ta.rma(minusDM, adxLen) / trur
+dx = 100 * math.abs(plus - minus) / math.max(plus + minus, 1)
+adx = ta.rma(dx, adxLen)
+
+plot(emaFast, "EMA Fast", color=color.teal)
+plot(emaMid, "EMA Mid", color=color.orange)
+plot(emaSlow, "EMA Slow", color=color.purple)

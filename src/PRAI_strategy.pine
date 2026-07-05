@@ -1,0 +1,45 @@
+//@version=6
+strategy("PRAI Institutional Edition - Strategy", overlay=true, initial_capital=100000, commission_type=strategy.commission.percent, commission_value=0.05)
+
+emaFastLen = input.int(21, "EMA Fast", minval=2)
+emaMidLen  = input.int(55, "EMA Mid", minval=3)
+emaSlowLen = input.int(200, "EMA Slow", minval=10)
+rsiLen     = input.int(14, "RSI Length", minval=2)
+atrLen     = input.int(14, "ATR Length", minval=2)
+pivotLen   = input.int(5, "Pivot Length", minval=2)
+scoreThreshold = input.float(80, "Signal Threshold", minval=0, maxval=100)
+slATR = input.float(1.5, "Stop ATR Multiplier", minval=0.1)
+tpATR = input.float(3.0, "Target ATR Multiplier", minval=0.1)
+
+emaFast = ta.ema(close, emaFastLen)
+emaMid = ta.ema(close, emaMidLen)
+emaSlow = ta.ema(close, emaSlowLen)
+rsi = ta.rsi(close, rsiLen)
+atr = ta.atr(atrLen)
+
+trendBull = (close > emaFast ? 8 : 0) + (emaFast > emaMid ? 8 : 0) + (emaMid > emaSlow ? 9 : 0)
+trendBear = (close < emaFast ? 8 : 0) + (emaFast < emaMid ? 8 : 0) + (emaMid < emaSlow ? 9 : 0)
+momentumBull = rsi > 55 ? 12 : rsi < 45 ? 0 : 6
+momentumBear = rsi < 45 ? 12 : rsi > 55 ? 0 : 6
+structureBull = not na(ta.pivotlow(low, pivotLen, pivotLen)) ? 20 : 0
+structureBear = not na(ta.pivothigh(high, pivotLen, pivotLen)) ? 20 : 0
+
+bullScore = math.min(100.0, trendBull + momentumBull + structureBull)
+bearScore = math.min(100.0, trendBear + momentumBear + structureBear)
+
+longSignal = barstate.isconfirmed and bullScore >= scoreThreshold
+shortSignal = barstate.isconfirmed and bearScore >= scoreThreshold
+
+if longSignal and strategy.position_size <= 0
+    strategy.entry("Long", strategy.long)
+if shortSignal and strategy.position_size >= 0
+    strategy.entry("Short", strategy.short)
+
+if strategy.position_size > 0
+    strategy.exit("Long Exit", from_entry="Long", stop=strategy.position_avg_price - atr * slATR, limit=strategy.position_avg_price + atr * tpATR)
+if strategy.position_size < 0
+    strategy.exit("Short Exit", from_entry="Short", stop=strategy.position_avg_price + atr * slATR, limit=strategy.position_avg_price - atr * tpATR)
+
+plot(emaFast, "EMA Fast", color=color.teal)
+plot(emaMid, "EMA Mid", color=color.orange)
+plot(emaSlow, "EMA Slow", color=color.purple)
